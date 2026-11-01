@@ -24,7 +24,7 @@ REMOTE = "https://github.com/example/demo"
 def clone(tmp_path, monkeypatch):
     cache = tmp_path / "cache"
     monkeypatch.setattr(codemap, "Repo", partial(Repo, root_path=str(cache)))
-    root = cache / "example_demo"
+    root = cache / Repo(REMOTE, "github", root_path=str(cache)).dir_name
     root.mkdir(parents=True)
     _write_gbk_file(root)
     return root
@@ -121,14 +121,18 @@ def test_structure_requires_explicit_public_root(tmp_path, monkeypatch):
     private.write_text("outside")
     readme = public / "README.md"
     readme.symlink_to(private)
-    monkeypatch.delenv("DEEPWIKI_PUBLIC_LOCAL_REPOS", raising=False)
+    monkeypatch.delenv("DEEPWIKI_LOCAL_REPO_ROOTS", raising=False)
     with TestClient(app) as http:
         def tree(folder):
             return http.get("/local_repo/structure", params={"path": str(folder)})
 
         assert tree(public).status_code == 403
-        monkeypatch.setenv("DEEPWIKI_PUBLIC_LOCAL_REPOS", str(public))
-        assert tree(tmp_path).status_code == 403
+        monkeypatch.setenv("DEEPWIKI_LOCAL_REPO_ROOTS", str(tmp_path))
+        # A directory outside the configured roots stays refused.
+        outside = tmp_path.parent / "outside-roots"
+        outside.mkdir(exist_ok=True)
+        assert tree(outside).status_code == 403
+        # The symlinked README is skipped, not followed out of the tree.
         assert tree(public).json() == {"file_tree": "", "readme": ""}
         readme.unlink()
         readme.write_text("public")

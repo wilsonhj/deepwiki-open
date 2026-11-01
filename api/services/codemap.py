@@ -147,7 +147,8 @@ def _format_context(documents: list) -> str:
         header = f"## File Path: {file_path}\n\n"
         context_parts.append(header + "\n\n".join(chunk_texts))
 
-    return "\n\n" + ("-" * 10) + "\n\n".join(context_parts)
+    # The parentheses go around the whole separator, not just the rule.
+    return ("\n\n" + ("-" * 10) + "\n\n").join(context_parts)
 
 
 def _read_source(path: str) -> str:
